@@ -41,7 +41,7 @@ public class LoanDecisionService {
             reason = "Monthly installment exceeds 40% of monthly income";
         } else {
             status = LoanStatus.APPROVED;
-            reason = "Approved instantly";
+            reason = "Approved instantly (v2)";
         }
         return repository.save(new Loan(customerId, amount, termMonths, installment, status, reason, clock.instant()));
     }
