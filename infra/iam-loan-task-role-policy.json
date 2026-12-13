@@ -1,0 +1,14 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadOnlyThisServicesSecrets",
+      "Effect": "Allow",
+      "Action": "secretsmanager:GetSecretValue",
+      "Resource": [
+        "arn:aws:secretsmanager:ap-southeast-2:ACCOUNT_ID:secret:apexbank/loan-service/db-*",
+        "arn:aws:secretsmanager:ap-southeast-2:ACCOUNT_ID:secret:apexbank/jwt-signing-key-*"
+      ]
+    }
+  ]
+}

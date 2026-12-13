@@ -1,0 +1,43 @@
+# payment-service configuration. NO secrets here:
+# spring.datasource.url/username/password and app.jwt.signing-key are loaded from
+# AWS Secrets Manager at start-up (see AwsSecretsBootstrap, env APP_SECRET_IDS).
+server:
+  port: 8080
+  shutdown: graceful            # finish in-flight requests before ECS stops the task (zero-downtime deploys)
+
+spring:
+  application:
+    name: payment-service
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  datasource:
+    hikari:
+      maximum-pool-size: 10     # small pool per task; RDS Proxy pools connections across tasks in production
+      connection-timeout: 3000  # fail fast (3 s) instead of piling up threads
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-components: always
+      show-details: never
+      probes:
+        enabled: false
+  health:
+    diskspace:
+      enabled: false
+    ping:
+      enabled: false
+    ssl:
+      enabled: false
+    livenessstate:
+      enabled: false
+    readinessstate:
+      enabled: false

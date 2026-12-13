@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:loandb;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+app:
+  jwt:
+    # test-only key (32 zero bytes, Base64); real key lives in AWS Secrets Manager
+    signing-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
