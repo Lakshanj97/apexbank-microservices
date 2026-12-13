@@ -12,7 +12,8 @@ spring:
     timeout-per-shutdown-phase: 20s
   datasource:
     hikari:
-      maximum-pool-size: 10     # small pool per task; RDS Proxy pools connections across tasks in production
+      maximum-pool-size: 5      # small pool per task: rolling deploys double the tasks, and the DB has ~80 connection slots
+      minimum-idle: 2           # open only 2 connections at start-up (RDS Proxy pools connections in production)
       connection-timeout: 3000  # fail fast (3 s) instead of piling up threads
   jpa:
     hibernate:

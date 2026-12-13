@@ -66,6 +66,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false # one service failing does not cancel the other
+      max-parallel: 1    # deploy one service at a time: a rolling update doubles its tasks and DB connections
       matrix:
         service: [loan-service, payment-service]
     env:
@@ -152,19 +153,19 @@ jobs:
             | del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)' \
             current.json > next.json
           NEW_ARN=$(aws ecs register-task-definition --cli-input-json file://next.json --query taskDefinition.taskDefinitionArn --output text)
-          # Deploy, wait, and confirm the NEW revision is live ("stable" is also reached after a rollback).
-          # One automatic retry covers transient "tasks failed to start" launches seen during testing.
-          for attempt in 1 2; do
-            aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" --task-definition "$NEW_ARN" > /dev/null
-            aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
+          aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" --task-definition "$NEW_ARN" > /dev/null
+          # Poll the PRIMARY deployment until the new revision is COMPLETED, or ECS rolls back / fails it.
+          # (aws ecs wait services-stable can return before the new deployment is visible.)
+          sleep 20
+          for i in $(seq 1 60); do
             read PRIMARY STATE <<< "$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" \
               --query 'services[0].deployments[?status==`PRIMARY`]|[0].[taskDefinition,rolloutState]' --output text)"
-            if [ "$PRIMARY" = "$NEW_ARN" ] && [ "$STATE" = "COMPLETED" ]; then break; fi
-            echo "::warning::Attempt $attempt: ${NEW_ARN##*/} was rolled back by the ECS circuit breaker."
-            if [ "$attempt" = 2 ]; then
-              echo "::error::${NEW_ARN##*/} did not go live (running ${PRIMARY##*/}, state $STATE)."
+            if [ "$PRIMARY" = "$NEW_ARN" ] && [ "$STATE" = "COMPLETED" ]; then echo "${NEW_ARN##*/} is live"; break; fi
+            if [ "$PRIMARY" != "$NEW_ARN" ] || [ "$STATE" = "FAILED" ]; then
+              echo "::error::${NEW_ARN##*/} did not go live (primary ${PRIMARY##*/}, state $STATE): ECS circuit breaker rolled back."
               exit 1
             fi
-            sleep 60
+            [ "$i" = 60 ] && { echo "::error::Timed out waiting for ${NEW_ARN##*/}"; exit 1; }
+            sleep 15
           done
           echo "### ${{ matrix.service }} deployed: \`${NEW_ARN##*/}\`" >> "$GITHUB_STEP_SUMMARY"
