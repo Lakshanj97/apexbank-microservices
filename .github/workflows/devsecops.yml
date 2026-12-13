@@ -152,13 +152,19 @@ jobs:
             | del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)' \
             current.json > next.json
           NEW_ARN=$(aws ecs register-task-definition --cli-input-json file://next.json --query taskDefinition.taskDefinitionArn --output text)
-          aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" --task-definition "$NEW_ARN" > /dev/null
-          aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
-          # "stable" is also reached after an automatic rollback, so confirm the NEW revision is live.
-          read PRIMARY STATE <<< "$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" \
-            --query 'services[0].deployments[?status==`PRIMARY`]|[0].[taskDefinition,rolloutState]' --output text)"
-          if [ "$PRIMARY" != "$NEW_ARN" ] || [ "$STATE" != "COMPLETED" ]; then
-            echo "::error::${NEW_ARN##*/} did not go live (running ${PRIMARY##*/}, state $STATE): ECS circuit breaker rolled back."
-            exit 1
-          fi
+          # Deploy, wait, and confirm the NEW revision is live ("stable" is also reached after a rollback).
+          # One automatic retry covers transient "tasks failed to start" launches seen during testing.
+          for attempt in 1 2; do
+            aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" --task-definition "$NEW_ARN" > /dev/null
+            aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
+            read PRIMARY STATE <<< "$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" \
+              --query 'services[0].deployments[?status==`PRIMARY`]|[0].[taskDefinition,rolloutState]' --output text)"
+            if [ "$PRIMARY" = "$NEW_ARN" ] && [ "$STATE" = "COMPLETED" ]; then break; fi
+            echo "::warning::Attempt $attempt: ${NEW_ARN##*/} was rolled back by the ECS circuit breaker."
+            if [ "$attempt" = 2 ]; then
+              echo "::error::${NEW_ARN##*/} did not go live (running ${PRIMARY##*/}, state $STATE)."
+              exit 1
+            fi
+            sleep 60
+          done
           echo "### ${{ matrix.service }} deployed: \`${NEW_ARN##*/}\`" >> "$GITHUB_STEP_SUMMARY"
