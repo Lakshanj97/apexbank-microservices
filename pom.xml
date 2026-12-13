@@ -29,8 +29,9 @@
 		<sonar.organization>lakshanj97</sonar.organization>
 		<sonar.projectKey>Lakshanj97_apexbank-microservices</sonar.projectKey>
 		<sonar.host.url>https://sonarcloud.io</sonar.host.url>
-		<!-- each module writes its own JaCoCo XML; Sonar reads both -->
-		<sonar.coverage.jacoco.xmlReportPaths>${project.basedir}/target/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
+				<!-- HmacJwt and AwsSecretsBootstrap are deliberately copied into each service so the services
+		     stay independently deployable (no shared library release); exclude them from duplication checks -->
+		<sonar.cpd.exclusions>**/security/HmacJwt.java,**/config/AwsSecretsBootstrap.java,**/src/test/**</sonar.cpd.exclusions>
 	</properties>
 
 	<dependencyManagement>
