@@ -1,5 +1,4 @@
-**/target
-.git
-.github
-loadtest
-*.md
+# Send only the two built JARs to the Docker build context.
+*
+!loan-service/target/app.jar
+!payment-service/target/app.jar

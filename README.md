@@ -17,7 +17,7 @@ in `APP_SECRET_IDS` (database URL/user/password and the JWT signing key) using i
 ## Build and test locally
 ```
 mvn -B clean verify          # Java 17, Maven 3.9; tests use in-memory H2
-docker build --build-arg SERVICE=loan-service -t loan-service .
+mvn -B -pl loan-service -am package -DskipTests && docker build --build-arg SERVICE=loan-service -t loan-service .
 ```
 
 ## Demo calls (replace ALB with the load balancer DNS name)
@@ -31,7 +31,7 @@ curl -s -X POST http://ALB/api/payments -H "Authorization: Bearer TOKEN" -H "Ide
 
 ## Repository layout
 - `loan-service/`, `payment-service/`: Spring Boot 4.1 / Java 17 services
-- `Dockerfile`: multi-stage, non-root (UID 10001), JRE-only Alpine runtime
+- `Dockerfile`: runtime-only, non-root (UID 10001) JRE Alpine image holding the JAR tested by the pipeline
 - `.github/workflows/devsecops.yml`: CI/CD pipeline
 - `infra/`: least-privilege IAM policies (replace `ACCOUNT_ID`)
 - `loadtest/spike.sh`: salary-day traffic spike used to demonstrate auto scaling

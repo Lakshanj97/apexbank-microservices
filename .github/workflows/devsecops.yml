@@ -65,7 +65,7 @@ jobs:
     needs: sast-sonarcloud
     runs-on: ubuntu-latest
     strategy:
-      fail-fast: true
+      fail-fast: false # one service failing does not cancel the other
       matrix:
         service: [loan-service, payment-service]
     env:
@@ -75,7 +75,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: "3. Build Docker image (tag = commit SHA)"
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: "3a. Package the tested service JAR"
+        run: mvn -B -q -pl ${{ matrix.service }} -am package -DskipTests
+
+      - name: "3b. Build Docker image (tag = commit SHA)"
         run: docker build --build-arg SERVICE=${{ matrix.service }} -t "$ECR_REPOSITORY:$IMAGE_TAG" .
 
       - name: "4a. Trivy report (CRITICAL, HIGH)"
